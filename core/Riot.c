@@ -222,6 +222,38 @@ void riot_SetTimer(uint16_t timer, uint8_t intervals)
    }
 }
 
+void riot_SaveState(uint8_t *buffer)
+{
+   uint32_t time = (uint32_t)riot_currentTime;
+
+   buffer[0]  = riot_timing;
+   buffer[1]  = riot_timer & 0xFF;
+   buffer[2]  = riot_timer >> 8;
+   buffer[3]  = riot_intervals;
+   buffer[4]  = riot_dra;
+   buffer[5]  = riot_drb;
+   buffer[6]  = riot_elapsed;
+   buffer[7]  = time & 0xFF;
+   buffer[8]  = (time >> 8) & 0xFF;
+   buffer[9]  = (time >> 16) & 0xFF;
+   buffer[10] = time >> 24;
+   buffer[11] = riot_clocks & 0xFF;
+   buffer[12] = riot_clocks >> 8;
+}
+
+void riot_LoadState(const uint8_t *buffer)
+{
+   riot_timing      = buffer[0] != 0;
+   riot_timer       = buffer[1] | (buffer[2] << 8);
+   riot_intervals   = buffer[3];
+   riot_dra         = buffer[4];
+   riot_drb         = buffer[5];
+   riot_elapsed     = buffer[6] != 0;
+   riot_currentTime = (int)(uint32_t)(buffer[7] | (buffer[8] << 8)
+         | (buffer[9] << 16) | ((uint32_t)buffer[10] << 24));
+   riot_clocks      = buffer[11] | (buffer[12] << 8);
+}
+
 void riot_UpdateTimer(uint8_t cycles)
 {
    riot_currentTime -= cycles;

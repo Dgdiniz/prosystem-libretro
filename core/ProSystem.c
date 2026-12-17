@@ -256,6 +256,44 @@ bool prosystem_Save(char *buffer, bool fast_saves)
    return true;
 }
 
+/* The block's first bytes, then its form. */
+#define PRO_SYSTEM_EXTRA_TAG "RLPS"
+#define PRO_SYSTEM_EXTRA_FORM 1
+
+void prosystem_SaveExtra(char *buffer)
+{
+   uint32_t size = 0;
+   uint32_t index;
+
+   memset(buffer, 0, PRO_SYSTEM_EXTRA_SIZE);
+   for(index = 0; index < 4; index++)
+      buffer[size + index] = PRO_SYSTEM_EXTRA_TAG[index];
+   size += 4;
+   buffer[size++] = PRO_SYSTEM_EXTRA_FORM;
+
+   save_uint32_to_buffer(buffer, &size, prosystem_cycles);
+   riot_SaveState((uint8_t*)buffer + size);
+}
+
+bool prosystem_LoadExtra(const char *buffer)
+{
+   uint32_t offset = 0;
+   uint32_t index;
+
+   for(index = 0; index < 4; index++)
+   {
+      if(buffer[index] != PRO_SYSTEM_EXTRA_TAG[index])
+         return false;
+   }
+   offset += 4;
+   if(buffer[offset++] != PRO_SYSTEM_EXTRA_FORM)
+      return false;
+
+   prosystem_cycles = read_uint32_from_buffer(buffer, &offset);
+   riot_LoadState((const uint8_t*)buffer + offset);
+   return true;
+}
+
 bool prosystem_Load(const char *buffer, bool fast_saves)
 {
    uint32_t index;

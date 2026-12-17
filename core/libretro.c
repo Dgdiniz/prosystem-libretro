@@ -61,8 +61,13 @@ static int32_t low_pass_range          = 0;
 static int32_t low_pass_prev           = 0; /* Previous sample */
 
 /* Save state info */
-#define SAVE_STATE_SIZE                49221
-#define FAST_SAVE_STATE_SIZE           83968
+/* A state is these sizes and a block of PRO_SYSTEM_EXTRA_SIZE bytes at its
+ * end; a state without the block, saved by a build from before it, still
+ * loads. */
+#define SAVE_STATE_SIZE_WITHOUT_EXTRA      49221
+#define FAST_SAVE_STATE_SIZE_WITHOUT_EXTRA 83968
+#define SAVE_STATE_SIZE                (SAVE_STATE_SIZE_WITHOUT_EXTRA + PRO_SYSTEM_EXTRA_SIZE)
+#define FAST_SAVE_STATE_SIZE           (FAST_SAVE_STATE_SIZE_WITHOUT_EXTRA + PRO_SYSTEM_EXTRA_SIZE)
 static bool fast_savestates;
 
 static retro_log_printf_t log_cb;
@@ -446,16 +451,26 @@ bool retro_serialize(void *data, size_t size)
    if ((fast_savestates && size != FAST_SAVE_STATE_SIZE) || (!fast_savestates && size != SAVE_STATE_SIZE))
       return false;
 
-   return prosystem_Save((char*)data, fast_savestates);
+   if (!prosystem_Save((char*)data, fast_savestates))
+      return false;
+   prosystem_SaveExtra((char*)data + size - PRO_SYSTEM_EXTRA_SIZE);
+   return true;
 }
 
 bool retro_unserialize(const void *data, size_t size)
 {
+   size_t whole;
+
    fast_savestates = get_fast_savestates();
-   if ((fast_savestates && size != FAST_SAVE_STATE_SIZE) || (!fast_savestates && size != SAVE_STATE_SIZE))
+   whole = fast_savestates ? FAST_SAVE_STATE_SIZE : SAVE_STATE_SIZE;
+   if (size != whole && size != whole - PRO_SYSTEM_EXTRA_SIZE)
       return false;
 
-   return prosystem_Load((const char*)data, fast_savestates);
+   if (!prosystem_Load((const char*)data, fast_savestates))
+      return false;
+   if (size == whole)
+      prosystem_LoadExtra((const char*)data + whole - PRO_SYSTEM_EXTRA_SIZE);
+   return true;
 }
 
 void retro_cheat_reset(void)

@@ -40,6 +40,12 @@ extern void riot_SetDRB(uint8_t data);
 extern void riot_SetTimer(uint16_t timer, uint8_t intervals);
 extern void riot_UpdateTimer(uint8_t cycles);
 
+/* The timer's state, which a state of the machine keeps: RIOT_STATE_SIZE
+ * bytes. */
+#define RIOT_STATE_SIZE 13
+extern void riot_SaveState(uint8_t *buffer);
+extern void riot_LoadState(const uint8_t *buffer);
+
 extern bool riot_timing;
 
 #ifdef __cplusplus

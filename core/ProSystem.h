@@ -38,6 +38,12 @@ extern void prosystem_Reset(void);
 extern void prosystem_ExecuteFrame(const uint8_t* input);
 extern bool prosystem_Save(char *buffer, bool fast_saves);
 extern bool prosystem_Load(const char *buffer, bool fast_saves);
+
+/* A block a state keeps at its end, after what prosystem_Save writes: the
+ * cycles a frame leaves to the next one, and the RIOT's timer. */
+#define PRO_SYSTEM_EXTRA_SIZE 32
+extern void prosystem_SaveExtra(char *buffer);
+extern bool prosystem_LoadExtra(const char *buffer);
 extern void prosystem_Close(bool persistent_data);
 uint32_t read_uint32_from_buffer(const char* buffer, uint32_t* offset);
 void save_uint32_to_buffer(char* buffer, uint32_t* size, uint32_t data);
