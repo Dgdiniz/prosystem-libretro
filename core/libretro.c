@@ -42,6 +42,8 @@ static int videoHeight                 = 240;
 static uint32_t display_palette32[256] = {0};
 static uint16_t display_palette16[256] = {0};
 static uint8_t keyboard_data[17]       = {0};
+/* Whether the button of each difficulty switch was down in the last frame. */
+static uint8_t difficulty_held[2]      = {0};
 
 static bool persistent_data            = false;
 
@@ -336,8 +338,37 @@ static void update_input(void)
    keyboard_data[12] = joypad_bits[0] & (1 << RETRO_DEVICE_ID_JOYPAD_X)      ? 1 : 0;
    keyboard_data[13] = joypad_bits[0] & (1 << RETRO_DEVICE_ID_JOYPAD_SELECT) ? 1 : 0;
    keyboard_data[14] = joypad_bits[0] & (1 << RETRO_DEVICE_ID_JOYPAD_START)  ? 1 : 0;
-   keyboard_data[15] = joypad_bits[0] & (1 << RETRO_DEVICE_ID_JOYPAD_L)      ? 1 : 0;
-   keyboard_data[16] = joypad_bits[0] & (1 << RETRO_DEVICE_ID_JOYPAD_R)      ? 1 : 0;
+
+   /* The difficulty switches slide and stay where they are put, so each press
+    * of their buttons moves one to its other side. */
+   for (i = 0; i < 2; i++)
+   {
+      uint8_t held = joypad_bits[0] & (1 << (i ? RETRO_DEVICE_ID_JOYPAD_R : RETRO_DEVICE_ID_JOYPAD_L)) ? 1 : 0;
+      if (held && !difficulty_held[i])
+         keyboard_data[15 + i] ^= 1;
+      difficulty_held[i] = held;
+   }
+}
+
+/* A state holds both switches in the last byte of its extra block, so that what
+ * follows it goes on as it did. The byte is 0 in a state from before it held
+ * them, which leaves them where they are. */
+#define DIFFICULTY_IN_STATE 0x80
+
+static uint8_t difficulty_Save(void)
+{
+   return DIFFICULTY_IN_STATE | keyboard_data[15] | (keyboard_data[16] << 1)
+      | (difficulty_held[0] << 2) | (difficulty_held[1] << 3);
+}
+
+static void difficulty_Load(uint8_t saved)
+{
+   if (!(saved & DIFFICULTY_IN_STATE))
+      return;
+   keyboard_data[15]  = saved & 1;
+   keyboard_data[16]  = (saved >> 1) & 1;
+   difficulty_held[0] = (saved >> 2) & 1;
+   difficulty_held[1] = (saved >> 3) & 1;
 }
 
 void check_variables(bool first_run)
@@ -454,6 +485,7 @@ bool retro_serialize(void *data, size_t size)
    if (!prosystem_Save((char*)data, fast_savestates))
       return false;
    prosystem_SaveExtra((char*)data + size - PRO_SYSTEM_EXTRA_SIZE);
+   ((uint8_t*)data)[size - 1] = difficulty_Save();
    return true;
 }
 
@@ -468,8 +500,8 @@ bool retro_unserialize(const void *data, size_t size)
 
    if (!prosystem_Load((const char*)data, fast_savestates))
       return false;
-   if (size == whole)
-      prosystem_LoadExtra((const char*)data + whole - PRO_SYSTEM_EXTRA_SIZE);
+   if (size == whole && prosystem_LoadExtra((const char*)data + whole - PRO_SYSTEM_EXTRA_SIZE))
+      difficulty_Load(((const uint8_t*)data)[size - 1]);
    return true;
 }
 
@@ -553,15 +585,14 @@ bool retro_load_game(const struct retro_game_info *info)
    }
 
    memset(keyboard_data, 0, sizeof(keyboard_data));
+   memset(difficulty_held, 0, sizeof(difficulty_held));
 
-   /* Difficulty switches: 
+   /* Difficulty switches:
     * Left position = (B)eginner, Right position = (A)dvanced
-    * Left difficulty switch defaults to left position, "(B)eginner"
+    * Both start at the right position, "(A)dvanced", where this core has always
+    * run its games: the right switch there fixes Tower Toppler
     */
-   keyboard_data[15] = 1;
-   /* Right difficulty switch defaults to right position,
-    * "(A)dvanced", which fixes Tower Toppler
-    */
+   keyboard_data[15] = 0;
    keyboard_data[16] = 0;
 
    if (environ_cb(RETRO_ENVIRONMENT_GET_GAME_INFO_EXT, &info_ext) &&
