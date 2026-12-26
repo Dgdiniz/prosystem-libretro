@@ -66,8 +66,14 @@ void prosystem_Reset(void)
    prosystem_cycles = sally_ExecuteRES();
 }
 
+/* A frame starts at the first line of the vertical blank and ends with the last
+ * line of the picture that follows it, so a game that reads its pads as the
+ * blank begins draws that picture from what is pressed now. Started at a later
+ * line, the blank's first lines ran with the pads of the frame before, and the
+ * game showed a press a frame late. */
 void prosystem_ExecuteFrame(const uint8_t* input)
 {
+   uint32_t line;
    uint32_t scanlinesPerBupchipTick;
    uint32_t bupchipTickScanlines = 0;
    uint32_t currentBupchipTick   = 0;
@@ -75,9 +81,10 @@ void prosystem_ExecuteFrame(const uint8_t* input)
    riot_SetInput(input);
    scanlinesPerBupchipTick = (prosystem_scanlines - 1) / 4;
 
-   for(maria_scanline = 1; maria_scanline <= prosystem_scanlines; maria_scanline++)
+   for(line = 0; line < prosystem_scanlines; line++)
    {
       uint32_t cycles;
+      maria_scanline = (maria_displayArea.bottom - 1 + line) % prosystem_scanlines + 1;
       if(maria_scanline == maria_displayArea.top)
          memory_ram[MSTAT] = 0;
       if(maria_scanline == maria_displayArea.bottom)
